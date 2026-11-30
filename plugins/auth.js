@@ -21,7 +21,7 @@ function auth (functions, opts) {
   }
 
   const options = Object.assign({
-    relation: LibraryCommonConstants.Security.logicalOr,
+    relation: LibraryCommonConstants.Security.logicalAnd,
     run: null
   }, opts)
 

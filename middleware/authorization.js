@@ -1,6 +1,8 @@
 import LibraryCommonServiceConstants from '@thzero/library_common_service/constants.js';
 import LibraryServerConstants from '@thzero/library_server/constants.js';
 
+import usageMetricsFromRequest from '../utility/usageMetrics.js';
+
 // require('../utility/string.cjs');
 String.isNullOrEmpty = function(value) {
 	//return !(typeof value === 'string' && value.length > 0)
@@ -65,9 +67,6 @@ class DefaultAuthenticationMiddleware {
 		let logical = this._serviceSecurity.initializeOptionsLogical(request.correlationId, options);
 		let roles = this._serviceSecurity.initializeOptionsRoles(request.correlationId, options);
 	
-		// this._serviceLogger.debug('token', request.token);
-		this._serviceLogger.debug('middleware', 'authorization', 'user', request.user, request.correlationId);
-		this._serviceLogger.debug('middleware', 'authorization', 'claims', request.claims, request.correlationId);
 		this._serviceLogger.debug('middleware', 'authorization', 'roles1', roles, request.correlationId);
 		request.roles = [];
 		if (roles) {
@@ -104,22 +103,7 @@ class DefaultAuthenticationMiddleware {
 		}
 	
 		(async () => {
-			// Strip the credential headers; everything else is kept for diagnostics.
-			const {
-				[LibraryServerConstants.Headers.AuthKeys.AUTH]: authHeader,
-				[LibraryServerConstants.Headers.AuthKeys.API]: apiKeyHeader,
-				...headers
-			} = request.headers;
-			const usageMetrics = {
-				url: request.routeOptions.url,
-				correlationId: request.correlationId,
-				href: request.url,
-				headers: headers,
-				host: request.hostname,
-				hostname: request.hostname,
-				querystring: request.query,
-				token: String.isNullOrEmpty(request.token) ? null : '[redacted]'
-			};
+			const usageMetrics = usageMetricsFromRequest(request);
 			await this._serviceUsageMetrics.register(usageMetrics).catch((err) => {
 				this._serviceLogger.error('middleware', 'authorization', err, null, request.correlationId);
 			});

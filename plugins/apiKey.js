@@ -1,6 +1,12 @@
+import crypto from 'node:crypto';
+
 import fastifyPlugin from 'fastify-plugin';
 
 import LibraryServerConstants from '@thzero/library_server/constants.js';
+
+import usageMetricsFromRequest from '../utility/usageMetrics.js';
+
+const hash = (value) => crypto.createHash('sha256').update(value).digest();
 
 export default fastifyPlugin((instance, opts, done) => {
 	// The configured key does not change while the process runs. It used to be
@@ -14,7 +20,7 @@ export default fastifyPlugin((instance, opts, done) => {
 
 		const config = opts.config ? opts.config : request.config;
 		const auth = config ? config.get('auth') : null;
-		apiKey = (auth && auth.apiKey) ? auth.apiKey.trim() : null;
+		apiKey = (auth && auth.apiKey) ? hash(auth.apiKey.trim()) : null;
 		return apiKey;
 	};
 
@@ -27,7 +33,7 @@ export default fastifyPlugin((instance, opts, done) => {
 		const key = request.headers[LibraryServerConstants.Headers.AuthKeys.API];
 		if (!String.isNullOrEmpty(key)) {
 			const expected = resolve(request);
-			if (expected && key === expected) {
+			if (expected && String.isString(key) && crypto.timingSafeEqual(hash(key), expected)) {
 				request.apiKey = key;
 				next();
 				return;
@@ -35,22 +41,7 @@ export default fastifyPlugin((instance, opts, done) => {
 		}
 
 		(async () => {
-			// Strip the credential headers; everything else is kept for diagnostics.
-			const {
-				[LibraryServerConstants.Headers.AuthKeys.AUTH]: authHeader,
-				[LibraryServerConstants.Headers.AuthKeys.API]: apiKeyHeader,
-				...headers
-			} = request.headers;
-			const usageMetrics = {
-				url: request.routeOptions.url,
-				correlationId: request.correlationId,
-				href: request.url,
-				headers: headers,
-				host: request.hostname,
-				hostname: request.hostname,
-				querystring: request.query,
-				token: String.isNullOrEmpty(request.token) ? null : '[redacted]'
-			};
+			const usageMetrics = usageMetricsFromRequest(request);
 			await opts.usageMetrics.register(usageMetrics).catch((err) => {
 				opts.logger.error('FastifyBootMain', 'start', 'usageMetrics', err);
 			});

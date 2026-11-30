@@ -1,6 +1,8 @@
 // https://github.com/lolo32/fastify-response-time
 import fastifyPlugin from 'fastify-plugin';
 
+import { stripQuery } from '../utility/usageMetrics.js';
+
 const symbolRequestTime = Symbol('RequestTimer');
 const symbolServerTiming = Symbol('ServerTiming');
 
@@ -93,7 +95,7 @@ export default fastifyPlugin((instance, opts, done) => {
 			// Ask before building the line; the logger would drop it anyway with info
 			// off, but only after the string was made.
 			if (!opts.logger.isLevelEnabled || opts.logger.isLevelEnabled('info'))
-				opts.logger.info2(`${request.method} ${request.url} - ${duration}`);
+				opts.logger.info2(`${request.method} ${stripQuery(request.url)} - ${duration}`);
 		}
 
 		next();

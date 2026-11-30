@@ -83,6 +83,17 @@ describe('responseTime', () => {
 		assert.ok(logged[0].includes(reply.headers['X-Response-Time']));
 	});
 
+	it('logs the path without the query string', async () => {
+		const logged = [];
+		const instance = load(pluginResponseTime, { logger: { info2: (line) => logged.push(line) } });
+		const request = { ...newRequest(), method: 'GET', url: '/auth/callback?code=secret&state=s' };
+		const reply = newReply();
+		await new Promise(resolve => instance.hooks.onRequest[0](request, reply, resolve));
+		await new Promise(resolve => instance.hooks.onSend[0](request, reply, null, resolve));
+		assert.ok(logged[0].startsWith('GET /auth/callback - '));
+		assert.equal(logged[0].includes('secret'), false);
+	});
+
 	it('does not build the log line when info is off', async () => {
 		const logged = [];
 		const instance = load(pluginResponseTime, { logger: { isLevelEnabled: () => false, info2: (line) => logged.push(line) } });
@@ -183,6 +194,16 @@ describe('apiKey plugin', () => {
 	});
 
 	// The configured key was read from config and trimmed on every request.
+	it('rejects a key that is a prefix of, or one character off, the configured key', async () => {
+		const instance = load(pluginApiKey, { config: config('secret-key'), logger: { error() {}, warn() {} }, usageMetrics: { async register() {} } });
+		for (const key of [ 'secret-ke', 'secret-kez', 'secret-key-extra', 'Secret-key' ]) {
+			let passed = false;
+			instance.hooks.onRequest[0](newRequest({ [API]: key }), newReply(), () => { passed = true; });
+			await new Promise(resolve => setImmediate(resolve));
+			assert.equal(passed, false, key);
+		}
+	});
+
 	it('resolves the configured key once', async () => {
 		let reads = 0;
 		const instance = load(pluginApiKey, { logger: { error() {}, warn() {} }, usageMetrics: { async register() {} } });
