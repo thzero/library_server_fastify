@@ -1,6 +1,8 @@
 import LibraryCommonServiceConstants from '@thzero/library_common_service/constants.js';
 import LibraryServerConstants from '@thzero/library_server/constants.js';
 
+import usageMetricsFromRequest from '../utility/usageMetrics.js';
+
 const separatorColon = ': ';
 const separatorSpace = ' ';
 
@@ -28,14 +30,12 @@ class DefaultAuthenticationMiddleware {
 		const required = options && (options.required !== null) && (options.required !== undefined) ? options.required : true;
 	
 		const token = this._getAuthToken(request);
-		this._serviceLogger.debug('middleware', 'authentication', 'token', token, request.correlationId);
 		this._serviceLogger.debug('middleware', 'authentication', 'required', required, request.correlationId);
 		const valid = ((required && !String.isNullOrEmpty(token)) || !required);
 		this._serviceLogger.debug('middleware', 'authentication', 'valid', valid, request.correlationId);
 		if (valid) {
 			if (!String.isNullOrEmpty(token)) {
 				const results = await this._serviceAuth.verifyToken(request.correlationId, token);
-				this._serviceLogger.debug('middleware', 'authentication', 'results', results, request.correlationId);
 				if (!results || !results.success) {
 					this._serviceLogger.warn('middleware', 'authentication', 'Unauthenticated... invalid token', null, request.correlationId);
 					reply.code(401).send({ error: 'Unauthorized' });
@@ -52,22 +52,7 @@ class DefaultAuthenticationMiddleware {
 		}
 	
 		(async () => {
-			// Strip the credential headers; everything else is kept for diagnostics.
-			const {
-				[LibraryServerConstants.Headers.AuthKeys.AUTH]: authHeader,
-				[LibraryServerConstants.Headers.AuthKeys.API]: apiKeyHeader,
-				...headers
-			} = request.headers;
-			const usageMetrics = {
-				url: request.routeOptions.url,
-				correlationId: request.correlationId,
-				href: request.url,
-				headers: headers,
-				host: request.hostname,
-				hostname: request.hostname,
-				querystring: request.query,
-				token: String.isNullOrEmpty(request.token) ? null : '[redacted]'
-			};
+			const usageMetrics = usageMetricsFromRequest(request);
 			await this._serviceUsageMetrics.register(usageMetrics).catch((err) => {
 				this._serviceLogger.error('middleware', 'authentication', err, null, request.correlationId);
 			});
@@ -85,7 +70,6 @@ class DefaultAuthenticationMiddleware {
 
 		const token = request.headers[LibraryServerConstants.Headers.AuthKeys.AUTH];
 		if (String.isString(token)) {
-			this._serviceLogger.debug('middleware', 'getAuthToken', 'token', token, request.correlationId);
 			// startsWith, not split: split() searches the whole string, so a header of
 			// 'Garbage Bearer <token>' split to ['Garbage ', '<token>'] and the token
 			// was accepted. The prefix has to be at position 0.

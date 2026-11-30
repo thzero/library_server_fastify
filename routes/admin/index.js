@@ -103,7 +103,7 @@ class AdminBaseRoute extends BaseRoute {
 	}
 
 	_initializeRoutes(router) {
-		if (this._allowsDelete)
+		if (this._allowsDelete())
 			this._initializeRoutesDelete(router);
 
 		router.post(this._join('/search'),

@@ -122,11 +122,11 @@ router.post(this._join('/things'),
 );
 ```
 
-* **`relation`** — how the middleware chain combines. `logicalAnd` means both must pass.
+* **`relation`** — how the middleware chain combines. `logicalAnd` (the default) means every function must pass; `logicalOr` passes on the first that does.
 * **`roles`** — the roles the caller must hold.
 * **`required: false`** — added to the options object, marks the route anonymous-friendly as described above.
 
-Omitting `preHandler` entirely leaves the route **fully anonymous** — no token is read, so `request.user` is always undefined. That is deliberate for a few routes (`/usageMetrics/tag` records pre-sign-in telemetry); make sure it is deliberate for yours.
+Omitting `preHandler` entirely leaves the route **fully anonymous** — no token is read, so `request.user` is always undefined. That is deliberate for a few routes (`/usageMetrics/tag` records pre-sign-in telemetry, unless `auth.usageMetrics.tag.required` is `true`); make sure it is deliberate for yours.
 
 ## Plugins
 
@@ -153,7 +153,7 @@ Registered by the boot plugins that an application passes to `start`:
 | `routes/news.js` | `/news/…` | `news` role for admin endpoints |
 | `routes/users.js` | `/users/…` | `user` role; lookups allow `required: false` |
 | `routes/usageMetrics.js` | `/usageMetrics/listing` | `admin` role |
-| | `/usageMetrics/tag` | anonymous by design |
+| | `/usageMetrics/tag` | anonymous by default; authenticated when `auth.usageMetrics.tag.required` is `true` |
 | `routes/admin/…` | `/admin/<fragment>` | `<role>.create`, `.delete`, `.search`, `.update` |
 
 Subclass `routes/index.js` (`FastifyBaseRoute`) for your own routes. `_join(path)` applies the route's prefix, `_jsonResponse(reply, response)` sends the framework's response envelope, and `_inject(app, injector, key, name)` decorates the router with a service so a handler can reach it.

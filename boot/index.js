@@ -63,6 +63,8 @@ class FastifyBootMain extends BootMain {
 		// well. logging.fastify false keeps the application line and drops the two.
 		const trustProxy = this._initTrustProxy(this._appConfig.get('trustProxy', false));
 		this.loggerServiceI.info2(`config.trustProxy: ${trustProxy}`);
+		if (trustProxy === true)
+			this.loggerServiceI.warn2('config.trustProxy is true: X-Forwarded-For is trusted from any caller, so request.ip and the per-IP rate limit can be spoofed. Set a hop count or the proxy addresses instead.');
 		const fastify = Fastify({
 			http2: http2_enabled,
 			https: https,
